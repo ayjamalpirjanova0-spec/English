@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravity Vocabulary - English Learning Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap');
+    body { font-family: 'Rajdhani', sans-serif; }
+    .font-display { font-family: 'Orbitron', monospace; }
+    .glass {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(12px);
+    }
+    .neon-cyan { color: #00f5ff; text-shadow: 0 0 10px #00f5ff, 0 0 20px #00f5ff; }
+    .neon-pink { color: #ff00aa; text-shadow: 0 0 10px #ff00aa; }
+    .neon-border { box-shadow: 0 0 15px rgba(0, 245, 255, 0.5), inset 0 0 15px rgba(0, 245, 255, 0.05); }
+    .btn-choice { transition: all 0.2s; }
+    .btn-choice:hover { transform: scale(1.03); box-shadow: 0 0 20px rgba(0, 245, 255, 0.4); }
+    .btn-choice.correct { animation: pulse-correct 0.4s; }
+    .btn-choice.wrong { animation: shake-wrong 0.4s; }
+    @keyframes pulse-correct { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08);box-shadow:0 0 30px #00ff88} }
+    @keyframes shake-wrong { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-950 min-h-screen overflow-hidden">
+  <div class="fixed inset-0 flex flex-col">
+    <!-- Header HUD -->
+    <header class="glass z-20 mx-4 mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-cyan-500/30 px-6 py-4 neon-border">
+      <h1 class="font-display text-xl font-bold tracking-widest text-cyan-400 sm:text-2xl">GRAVITY VOCABULARY</h1>
+      <div class="flex items-center gap-6">
+        <div class="text-center">
+          <p class="text-xs text-slate-400">SCORE</p>
+          <p class="font-display text-2xl font-bold neon-cyan" id="score">0</p>
+        </div>
+        <div class="text-center">
+          <p class="text-xs text-slate-400">COMBO</p>
+          <p class="font-display text-2xl font-bold neon-pink" id="combo">1×</p>
+        </div>
+        <div class="flex items-center gap-1">
+          <span class="text-xs text-slate-400">HAYOTLAR</span>
+          <span id="lives" class="flex gap-0.5 text-2xl">❤️❤️❤️</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Game Arena -->
+    <main class="relative flex-1 overflow-hidden">
+      <div id="fallingWords" class="absolute inset-0 pointer-events-none"></div>
+      <div class="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-60" style="box-shadow: 0 0 20px #00f5ff;"></div>
+    </main>
+
+    <!-- Answer Buttons -->
+    <footer class="glass z-20 mx-4 mb-4 flex flex-wrap justify-center gap-4 rounded-2xl border border-cyan-500/30 p-6 neon-border">
+      <button class="btn-choice font-display rounded-xl border-2 border-cyan-400/60 bg-slate-900/80 px-8 py-4 text-lg font-bold text-cyan-100 hover:border-cyan-300 hover:bg-cyan-500/20" data-answer="">—</button>
+      <button class="btn-choice font-display rounded-xl border-2 border-cyan-400/60 bg-slate-900/80 px-8 py-4 text-lg font-bold text-cyan-100 hover:border-cyan-300 hover:bg-cyan-500/20" data-answer="">—</button>
+      <button class="btn-choice font-display rounded-xl border-2 border-cyan-400/60 bg-slate-900/80 px-8 py-4 text-lg font-bold text-cyan-100 hover:border-cyan-300 hover:bg-cyan-500/20" data-answer="">—</button>
+    </footer>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOver" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md">
+    <div class="glass neon-border mx-4 max-w-md rounded-3xl border-2 border-cyan-500/40 p-8 text-center">
+      <h2 class="font-display text-3xl font-bold neon-cyan">GAME OVER</h2>
+      <p class="mt-6 text-slate-300">Final Score</p>
+      <p class="font-display text-5xl font-bold neon-cyan mt-1" id="finalScore">0</p>
+      <p class="mt-4 text-slate-400">Accuracy</p>
+      <p class="font-display text-3xl font-bold text-cyan-300 mt-1" id="finalPercent">0%</p>
+      <button id="restartBtn" class="mt-8 rounded-xl bg-gradient-to-r from-cyan-500 to-pink-500 px-8 py-4 font-display font-bold text-slate-900 transition hover:scale-105">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="startScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+    <h2 class="font-display text-4xl font-bold neon-cyan">GRAVITY VOCABULARY</h2>
+    <p class="mt-4 text-center text-slate-300">Click the correct English translation before the Uzbek word hits the ground!</p>
+    <button id="startBtn" class="mt-8 rounded-xl bg-gradient-to-r from-cyan-500 to-pink-500 px-10 py-4 font-display font-bold text-slate-900 transition hover:scale-105">START</button>
+  </div>
+
+  <script>
+    const VOCAB = [
+      { uz: 'Olma', en: 'Apple' },
+      { uz: 'Kitob', en: 'Book' },
+      { uz: 'Quyosh', en: 'Sun' },
+      { uz: 'Maktab', en: 'School' },
+      { uz: 'Kompyuter', en: 'Computer' },
+      { uz: "O'qituvchi", en: 'Teacher' },
+      { uz: 'Uy', en: 'House' },
+      { uz: 'Moshina', en: 'Car' },
+      { uz: 'Suv', en: 'Water' },
+      { uz: 'Non', en: 'Bread' },
+      { uz: 'Stol', en: 'Table' },
+      { uz: 'Stul', en: 'Chair' },
+      { uz: 'Daraxt', en: 'Tree' },
+      { uz: "Ko'z", en: 'Eye' },
+      { uz: 'Qo\'l', en: 'Hand' },
+      { uz: 'Pichoq', en: 'Knife' },
+      { uz: 'Telefon', en: 'Phone' },
+      { uz: 'Rang', en: 'Color' },
+      { uz: 'Oyna', en: 'Window' },
+      { uz: 'Eshik', en: 'Door' },
+      { uz: 'Bolalar', en: 'Children' },
+      { uz: 'Ota', en: 'Father' },
+      { uz: 'Ona', en: 'Mother' },
+      { uz: 'Dost', en: 'Friend' },
+      { uz: 'Kech', en: 'Night' },
+      { uz: 'Kun', en: 'Day' },
+      { uz: 'O\'t', en: 'Grass' },
+      { uz: 'Osmon', en: 'Sky' },
+      { uz: 'Yulduz', en: 'Star' },
+      { uz: 'Oy', en: 'Moon' },
+      { uz: 'Shahar', en: 'City' },
+      { uz: 'Viloyat', en: 'Region' },
+      { uz: 'O\'rmon', en: 'Forest' },
+      { uz: 'Daryo', en: 'River' },
+      { uz: 'Tog\'', en: 'Mountain' },
+      { uz: 'Hayot', en: 'Life' }
+    ];
+
+    const fallingDiv = document.getElementById('fallingWords');
+    const buttons = document.querySelectorAll('.btn-choice');
+    const scoreEl = document.getElementById('score');
+    const comboEl = document.getElementById('combo');
+    const livesEl = document.getElementById('lives');
+    const gameOverEl = document.getElementById('gameOver');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalPercentEl = document.getElementById('finalPercent');
+    const restartBtn = document.getElementById('restartBtn');
+    const startScreen = document.getElementById('startScreen');
+    const startBtn = document.getElementById('startBtn');
+
+    let score = 0;
+    let combo = 1;
+    let lives = 3;
+    let totalShown = 0;
+    let totalCorrect = 0;
+    let currentWord = null;
+    let gameRunning = false;
+    let animId = null;
+    let baseSpeed = 0.8;
+    let speedInc = 0.15;
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function getRandomPair() {
+      return VOCAB[Math.floor(Math.random() * VOCAB.length)];
+    }
+
+    function getWrongOptions(correct) {
+      const wrong = VOCAB.filter(v => v.en !== correct).map(v => v.en);
+      return shuffle(wrong).slice(0, 2);
+    }
+
+    function updateButtons(pair) {
+      const options = shuffle([pair.en, ...getWrongOptions(pair.en)]);
+      buttons.forEach((btn, i) => {
+        btn.textContent = options[i];
+        btn.dataset.answer = options[i];
+      });
+    }
+
+    function spawnWord() {
+      if (!gameRunning || currentWord) return;
+      const pair = getRandomPair();
+      totalShown++;
+      currentWord = {
+        pair,
+        el: null,
+        y: 0,
+        vy: baseSpeed + (totalShown - 1) * speedInc * 0.3,
+        x: 20 + Math.random() * 60
+      };
+      const div = document.createElement('div');
+      div.className = 'absolute rounded-xl border-2 border-cyan-400/60 bg-slate-900/90 px-6 py-3 font-display text-xl font-bold text-cyan-100';
+      div.style.left = currentWord.x + '%';
+      div.style.top = '0';
+      div.style.transform = 'translateX(-50%)';
+      div.style.boxShadow = '0 0 20px rgba(0,245,255,0.3)';
+      div.textContent = pair.uz;
+      fallingDiv.appendChild(div);
+      currentWord.el = div;
+      updateButtons(pair);
+    }
+
+    function loseLife() {
+      lives--;
+      livesEl.innerHTML = '❤️'.repeat(lives) + '🖤'.repeat(3 - lives);
+      combo = 1;
+      comboEl.textContent = '1×';
+      if (currentWord && currentWord.el) {
+        currentWord.el.remove();
+        currentWord = null;
+      }
+      if (lives <= 0) endGame();
+      else setTimeout(() => spawnWord(), 600);
+    }
+
+    function animate() {
+      if (!gameRunning) return;
+      if (currentWord) {
+        currentWord.y += currentWord.vy;
+        currentWord.el.style.top = currentWord.y + 'px';
+        const arenaHeight = document.querySelector('main').offsetHeight;
+        if (currentWord.y > arenaHeight - 50) {
+          loseLife();
+        }
+      }
+      animId = requestAnimationFrame(animate);
+    }
+
+    function handleAnswer(clicked) {
+      if (!currentWord || !gameRunning) return;
+      const correct = currentWord.pair.en === clicked;
+      const btn = [...buttons].find(b => b.dataset.answer === clicked);
+      if (correct) {
+        totalCorrect++;
+        score += 50 * combo;
+        combo = Math.min(combo + 1, 5);
+        comboEl.textContent = combo + '×';
+        scoreEl.textContent = score;
+        btn.classList.add('correct');
+        setTimeout(() => btn.classList.remove('correct'), 400);
+        if (currentWord.el) currentWord.el.remove();
+        currentWord = null;
+        setTimeout(spawnWord, 400);
+      } else {
+        btn.classList.add('wrong');
+        setTimeout(() => btn.classList.remove('wrong'), 400);
+        loseLife();
+      }
+    }
+
+    function endGame() {
+      gameRunning = false;
+      if (animId) cancelAnimationFrame(animId);
+      finalScoreEl.textContent = score;
+      finalPercentEl.textContent = (totalShown ? Math.round((totalCorrect / totalShown) * 100) : 0) + '%';
+      gameOverEl.classList.remove('hidden');
+      gameOverEl.classList.add('flex');
+    }
+
+    function startGame() {
+      startScreen.classList.add('hidden');
+      score = 0;
+      combo = 1;
+      lives = 3;
+      totalShown = 0;
+      totalCorrect = 0;
+      currentWord = null;
+      gameRunning = true;
+      scoreEl.textContent = '0';
+      comboEl.textContent = '1×';
+      livesEl.innerHTML = '❤️❤️❤️';
+      fallingDiv.innerHTML = '';
+      gameOverEl.classList.add('hidden');
+      spawnWord();
+      animate();
+    }
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => handleAnswer(btn.dataset.answer));
+    });
+    restartBtn.addEventListener('click', startGame);
+    startBtn.addEventListener('click', startGame);
+  </script>
+</body>
+</html>
